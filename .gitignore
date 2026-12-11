@@ -50,7 +50,7 @@ Thumbs.db
 **/build/reports/
 **/build/test-results/
 **/build/tmp/
-
+.myollamaenhancer
 # Google Services
 google-services.json
 

@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace 'com.plexstream.youtube'
-    compileSdk 36
+    compileSdk 34
 
     defaultConfig {
         applicationId 'com.plexstream.youtube'
         minSdk 21
-        targetSdk 36
+        targetSdk 34
         versionCode 1
         versionName '1.0'
 
@@ -37,7 +37,7 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'org.mozilla.geckoview:geckoview:120.0.20231113165053'
+    implementation 'org.mozilla.geckoview:geckoview:122.0.20231211174248'
     implementation 'androidx.core:core:1.12.0'
 }
 
