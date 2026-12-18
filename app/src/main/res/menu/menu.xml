@@ -1,0 +1,7 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_ublock"
+        android:title="uBlock Origin"
+        android:icon="@drawable/ic_ublock"
+        android:showAsAction="ifRoom" />
+</menu>

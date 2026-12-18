@@ -50,7 +50,7 @@ Thumbs.db
 **/build/reports/
 **/build/test-results/
 **/build/tmp/
-.myollamaenhancer
+
 # Google Services
 google-services.json
 
@@ -62,7 +62,7 @@ fastlane/test_output
 
 # Dependencies
 node_modules/
-
+.myollamaenhancer/
 # Temp files
 *.tmp
 *.temp
