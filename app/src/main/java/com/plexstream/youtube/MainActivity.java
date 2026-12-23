@@ -1,6 +1,5 @@
 package com.plexstream.youtube;
 
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,6 +9,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.mozilla.geckoview.GeckoRuntime;
@@ -19,19 +19,19 @@ import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebExtensionController;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-
 public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
+    private static final String UBLOCK_EXTENSION_ID = "uBlock0@raymondhill.net";
+    private static final String UBLOCK_XPI_URL =
+            "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
+    private static final String UBLOCK_INSTALL_PAGE =
+            "https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/";
     private static GeckoRuntime sRuntime;
     private GeckoView geckoView;
     private GeckoSession session;
     private boolean youtubeLoaded = false;
+    private boolean addOnPageOpen = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -48,29 +48,10 @@ public class MainActivity extends AppCompatActivity {
         session = new GeckoSession();
         session.setContentDelegate(new GeckoSession.ContentDelegate() {});
 
-        // Required: PermissionDelegate handles extension/content permission requests
-        session.setPermissionDelegate(new GeckoSession.PermissionDelegate() {
-            @Override
-            public GeckoSession.PermissionPromptResult onPermissionPrompt(
-                    GeckoSession session, int promptType, String origin) {
-                // Auto-grant permissions needed by extensions (uBlock Origin)
-                return GeckoSession.PermissionPromptResult.ALLOW_AND_REMEMBER;
-            }
-        });
-
-        // Required: StateDelegate handles session state updates
-        session.setStateDelegate(new GeckoSession.StateDelegate() {
-            @Override
-            public void onStateChanged(GeckoSession session, int state) {
-                // Handle session state changes
-            }
-        });
-
         session.open(sRuntime);
         geckoView.setSession(session);
 
-        // Install/load uBlock Origin from assets, then load YouTube
-        installUBlockOrigin();
+        checkForUBlockOrigin();
     }
 
     @Override
@@ -78,68 +59,136 @@ public class MainActivity extends AppCompatActivity {
         if (geckoView != null) {
             geckoView.releaseSession();
         }
+        if (sRuntime != null) {
+            sRuntime.getWebExtensionController().setPromptDelegate(null);
+        }
         if (session != null) {
             session.close();
         }
         super.onDestroy();
     }
 
-    /**
-     * Copies the uBlock Origin XPI from assets and attempts to install it via WebExtensionController.
-     * Runs on a background thread. Falls back to loading YouTube and showing the user
-     * how to manually install uBlock if installation fails.
-     */
-    private void installUBlockOrigin() {
-        new Thread(() -> {
-            File xpiFile = new File(getCacheDir(), "ublock_origin-1.77.4.xpi");
-            try (InputStream in = getAssets().open("ublock_origin-1.77.4.xpi");
-                 OutputStream out = new FileOutputStream(xpiFile)) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, read);
-                }
-                out.flush();
-            } catch (IOException e) {
-                Log.e(TAG, "Failed to prepare uBlock Origin extension", e);
-                showToast("Failed to prepare uBlock Origin extension.");
-                loadYouTube();
-                return;
+    @Override
+    public void onBackPressed() {
+        if (addOnPageOpen && session != null) {
+            addOnPageOpen = false;
+            youtubeLoaded = true;
+            session.loadUri(getString(R.string.youtube_url));
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private void checkForUBlockOrigin() {
+        WebExtensionController controller = sRuntime.getWebExtensionController();
+        controller.enableExtensionProcessSpawning();
+        controller.setPromptDelegate(new WebExtensionController.PromptDelegate() {
+            @Override
+            public GeckoResult<WebExtension.PermissionPromptResponse> onInstallPromptRequest(
+                    WebExtension extension,
+                    String[] permissions,
+                    String[] origins,
+                    String[] dataCollectionPermissions) {
+                GeckoResult<WebExtension.PermissionPromptResponse> result = new GeckoResult<>();
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Allow uBlock Origin")
+                        .setMessage("uBlock Origin needs permission to access website data so it can block ads.")
+                        .setPositiveButton("Allow", (dialog, which) -> result.complete(
+                                new WebExtension.PermissionPromptResponse(true, false, false)))
+                        .setNegativeButton("Deny", (dialog, which) -> result.complete(
+                                new WebExtension.PermissionPromptResponse(false, false, false)))
+                        .setOnCancelListener(dialog -> result.complete(
+                                new WebExtension.PermissionPromptResponse(false, false, false)))
+                        .show();
+                return result;
             }
+        });
 
-            try {
-                WebExtensionController controller = sRuntime.getWebExtensionController();
-                // Enable extension process spawning (required for WebExtensions to work)
-                controller.enableExtensionProcessSpawning();
-
-                String xpiUri = Uri.fromFile(xpiFile).toString();
-                controller.install(xpiUri).accept(
-                    extension -> {
-                        new Handler(Looper.getMainLooper()).post(() ->
-                            Toast.makeText(MainActivity.this, "uBlock Origin installed successfully", Toast.LENGTH_SHORT).show()
-                        );
-                        loadYouTube();
-                    },
-                    error -> {
-                        Log.e(TAG, "uBlock install failed", error);
-                        String msg = (error != null && error.getMessage() != null) ? error.getMessage() : "Unknown error";
-                        runOnUiThread(() -> {
-                            Toast.makeText(MainActivity.this, "uBlock install failed: " + msg, Toast.LENGTH_LONG).show();
-                            // Open add-ons manager so user can install uBlock manually
-                            openAddonsManager();
-                        });
-                        loadYouTube();
+        controller.list().accept(
+                extensions -> {
+                    boolean installed = false;
+                    for (WebExtension extension : extensions) {
+                        if (UBLOCK_EXTENSION_ID.equals(extension.id)) {
+                            installed = true;
+                            break;
+                        }
                     }
-                );
-            } catch (Exception e) {
-                Log.e(TAG, "uBlock install error", e);
-                runOnUiThread(() -> {
-                    Toast.makeText(MainActivity.this, "Extension API error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    openAddonsManager();
+                    boolean uBlockInstalled = installed;
+                    runOnUiThread(() -> {
+                        if (uBlockInstalled) {
+                            loadYouTube();
+                        } else {
+                            promptToInstallUBlock(controller);
+                        }
+                    });
+                },
+                error -> {
+                    Log.e(TAG, "Failed to check installed extensions", error);
+                    runOnUiThread(this::showExtensionCheckFailure);
                 });
-                loadYouTube();
-            }
-        }).start();
+    }
+
+    private void promptToInstallUBlock(WebExtensionController controller) {
+        new AlertDialog.Builder(this)
+                .setTitle("uBlock Origin isn't installed")
+                .setMessage("Install uBlock Origin in PlexStream to block ads on YouTube. Add-ons installed in the separate Firefox app aren't shared.")
+                .setPositiveButton("Install in PlexStream", (dialog, which) -> installUBlockOrigin(controller))
+                .setNeutralButton("View AMO page", (dialog, which) -> openUBlockInstallPage())
+                .setNegativeButton("Continue without it", (dialog, which) -> loadYouTube())
+                .setOnCancelListener(dialog -> loadYouTube())
+                .show();
+    }
+
+    private void installUBlockOrigin(WebExtensionController controller) {
+        try {
+            controller.install(UBLOCK_XPI_URL).accept(
+                    extension -> runOnUiThread(() -> {
+                        if (!UBLOCK_EXTENSION_ID.equals(extension.id)) {
+                            showInstallFailure(controller, new IllegalStateException(
+                                    "Mozilla returned an unexpected extension ID."));
+                            return;
+                        }
+                        Toast.makeText(MainActivity.this,
+                                "uBlock Origin installed successfully",
+                                Toast.LENGTH_SHORT).show();
+                        loadYouTube();
+                    }),
+                    error -> runOnUiThread(() -> showInstallFailure(controller, error)));
+        } catch (RuntimeException error) {
+            showInstallFailure(controller, error);
+        }
+    }
+
+    private void showInstallFailure(WebExtensionController controller, Throwable error) {
+        Log.e(TAG, "Failed to install uBlock Origin", error);
+        String message = error.getMessage() == null ? "Unknown error" : error.getMessage();
+        new AlertDialog.Builder(this)
+                .setTitle("Couldn't install uBlock Origin")
+                .setMessage(message + "\n\nRetry the install in PlexStream, or view the Firefox add-on listing.")
+                .setPositiveButton("Retry", (dialog, which) -> installUBlockOrigin(controller))
+                .setNeutralButton("View AMO page", (dialog, which) -> openUBlockInstallPage())
+                .setNegativeButton("Continue to YouTube", (dialog, which) -> loadYouTube())
+                .setOnCancelListener(dialog -> loadYouTube())
+                .show();
+    }
+
+    private void showExtensionCheckFailure() {
+        Toast.makeText(this, "Couldn't check whether uBlock Origin is installed.",
+                Toast.LENGTH_LONG).show();
+        new AlertDialog.Builder(this)
+                .setTitle("Couldn't check extensions")
+                .setMessage("You can view the Firefox add-on listing or continue to YouTube.")
+                .setPositiveButton("View AMO page", (dialog, which) -> openUBlockInstallPage())
+                .setNegativeButton("Continue to YouTube", (dialog, which) -> loadYouTube())
+                .setOnCancelListener(dialog -> loadYouTube())
+                .show();
+    }
+
+    private void openUBlockInstallPage() {
+        if (session != null) {
+            addOnPageOpen = true;
+            session.loadUri(UBLOCK_INSTALL_PAGE);
+        }
     }
 
     /**
@@ -147,20 +196,14 @@ public class MainActivity extends AppCompatActivity {
      * or update extensions like uBlock Origin.
      */
     private void openAddonsManager() {
-        session.loadUri("about:addons");
+        if (session != null) {
+            addOnPageOpen = true;
+            session.loadUri("about:addons");
+        }
     }
 
     /**
-     * Shows a toast message on the UI thread.
-     */
-    private void showToast(String message) {
-        new Handler(Looper.getMainLooper()).post(() ->
-            Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show()
-        );
-    }
-
-    /**
-     * Long-press back button to open uBlock install page if uBlock not installed.
+     * Long-press back button to open the add-ons manager.
      */
     @Override
     public boolean onKeyLongPress(int keyCode, KeyEvent event) {
@@ -176,7 +219,7 @@ public class MainActivity extends AppCompatActivity {
      */
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.main_menu, menu);
+        getMenuInflater().inflate(R.menu.menu, menu);
         return true;
     }
 
