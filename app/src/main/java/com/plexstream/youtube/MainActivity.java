@@ -69,7 +69,7 @@ public class MainActivity extends AppCompatActivity {
                     insetsController.setSystemBarsBehavior(
                             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                     insetsController.hide(WindowInsetsCompat.Type.systemBars());
-                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                 } else if (!fullScreen && videoFullscreen) {
                     videoFullscreen = false;
                     setRequestedOrientation(requestedOrientationBeforeFullscreen);
