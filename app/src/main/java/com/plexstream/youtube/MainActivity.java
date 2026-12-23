@@ -4,11 +4,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -51,6 +51,20 @@ public class MainActivity extends AppCompatActivity {
         session.open(sRuntime);
         geckoView.setSession(session);
 
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (addOnPageOpen && session != null) {
+                    addOnPageOpen = false;
+                    youtubeLoaded = true;
+                    session.loadUri(getString(R.string.youtube_url));
+                    return;
+                }
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+            }
+        });
+
         checkForUBlockOrigin();
     }
 
@@ -66,17 +80,6 @@ public class MainActivity extends AppCompatActivity {
             session.close();
         }
         super.onDestroy();
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (addOnPageOpen && session != null) {
-            addOnPageOpen = false;
-            youtubeLoaded = true;
-            session.loadUri(getString(R.string.youtube_url));
-            return;
-        }
-        super.onBackPressed();
     }
 
     private void checkForUBlockOrigin() {
@@ -200,18 +203,6 @@ public class MainActivity extends AppCompatActivity {
             addOnPageOpen = true;
             session.loadUri("about:addons");
         }
-    }
-
-    /**
-     * Long-press back button to open the add-ons manager.
-     */
-    @Override
-    public boolean onKeyLongPress(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            openAddonsManager();
-            return true;
-        }
-        return super.onKeyLongPress(keyCode, event);
     }
 
     /**

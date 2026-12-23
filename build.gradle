@@ -18,6 +18,12 @@ allprojects {
     }
 }
 
+tasks.register('verify') {
+    group = 'verification'
+    description = 'Runs app unit tests and lint, then assembles the debug APK.'
+    dependsOn ':app:testDebugUnitTest', ':app:lintDebug', ':app:assembleDebug'
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }

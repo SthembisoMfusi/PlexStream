@@ -1,99 +1,78 @@
 # PlexStream
 
-PlexStream is an Android app that runs YouTube inside a Firefox browser (GeckoView) with uBlock Origin ad-blocker pre-installed.
+PlexStream is an Android YouTube web app built with Mozilla GeckoView. On first launch it checks for uBlock Origin in PlexStream's own browser runtime; add-ons installed in the separate Firefox app are not shared. If uBlock Origin is missing, PlexStream offers to install the signed extension from Mozilla, open its AMO listing, or continue without it.
 
-## Features
+## Requirements
 
-- **Firefox Engine**: Built on GeckoView (Mozilla's Firefox browser for Android)
-- **uBlock Origin**: Pre-installed ad-blocker extension (v1.77.4)
-- **YouTube**: Loads YouTube directly on app launch
-- **Min SDK**: Android 5.0 (API 21)
-- **Target SDK**: Android 13 (API 36)
+- JDK 21
+- Android SDK platform 37
+- Android device or emulator running Android 8.0 (API 26) or later
 
-## Prerequisites
+The app uses `compileSdk 37`, `targetSdk 36`, and `minSdk 26`.
 
-Before building, you need:
+The launcher icon is sourced from `app/src/main/assets/images/icon.png` and packaged as `app/src/main/res/mipmap-nodpi/ic_launcher.png`.
 
-1. **Java JDK 17 or 21** — installed and on your PATH
-   - [Microsoft Build of OpenJDK](https://learn.microsoft.com/en-us/java/openjdk/download)
-   - [Oracle JDK](https://www.oracle.com/java/technologies/downloads/)
-2. **Android SDK** — with platform `android-36` and build-tools installed
-3. **Android device or emulator** — API 21+ for testing
+## Build and run locally
 
-## Project Structure
+Run tests, lint, and build the debug APK with one command.
 
-```
-PlexStream/
-├── build.gradle                  # Project-level Gradle config
-├── settings.gradle               # Module inclusion
-├── gradle.properties             # AndroidX and build settings
-├── gradlew / gradlew.bat         # Gradle wrapper scripts
-├── gradle/wrapper/               # Gradle wrapper properties
-├── app/
-│   ├── build.gradle              # App module config (GeckoView dependency)
-│   ├── src/main/
-│   │   ├── AndroidManifest.xml   # App manifest with internet permission
-│   │   ├── java/com/plexstream/youtube/
-│   │   │   └── MainActivity.java # GeckoView + uBlock Origin + YouTube
-│   │   ├── res/layout/activity_main.xml  # Full-screen GeckoView layout
-│   │   ├── res/values/strings.xml        # App name and YouTube URL
-│   │   └── assets/
-│   │       └── ublock_origin-1.77.4.xpi  # uBlock Origin extension
-│   └── ...
-```
-
-## How to Build
-
-### 1. Set up environment variables
+PowerShell:
 
 ```powershell
-$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot"
-$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-$env:ANDROID_HOME = "C:\Users\thand\AppData\Local\Android\Sdk"
+.\gradlew.bat verify
 ```
 
-### 2. Build the debug APK
+Git Bash on Windows, macOS, or Linux:
+
+```bash
+bash ./gradlew verify
+```
+
+The `verify` task runs `testDebugUnitTest`, `lintDebug`, and `assembleDebug`. To run one check by itself in PowerShell:
 
 ```powershell
-cd C:\Users\thand\Documents\Projects\PlexStream
-.\gradlew.bat assembleDebug
+.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :app:lintDebug
+.\gradlew.bat :app:assembleDebug
 ```
 
-Or if you don't have the Gradle wrapper working:
+In Git Bash, prefix each command with `bash ./gradlew`, for example `bash ./gradlew :app:lintDebug`.
 
-```powershell
-& "$env:TEMP\gradle_86_extract\gradle-8.6\bin\gradle.bat" assembleDebug
-```
-
-### 3. Install on device
+The lint report is written to `app\build\reports\lint-results-debug.html`.
+The APK is written to `app\build\outputs\apk\debug\app-debug.apk`. Install it on a connected device with:
 
 ```powershell
 .\gradlew.bat installDebug
 ```
 
-Or manually:
+The `Makefile` offers shortcuts such as `make verify`; run `make help` to list them.
 
-```powershell
-adb install app/build/outputs/apk/debug/app-debug.apk
+The build requires network access to download Gradle dependencies, Android SDK components, and GeckoView. At runtime, PlexStream needs internet access to load YouTube and fetch uBlock Origin from Mozilla.
+
+## Continuous integration
+
+The GitHub Actions workflow runs the unit-test task, Android lint, and a debug APK build for pull requests and pushes to `main` (the project currently has no unit-test sources). Successful builds publish the debug APK as a 14-day Actions artifact.
+
+## Signed releases
+
+Pushing a tag in `vMAJOR.MINOR.PATCH` format (for example `v1.0.0`) runs the release job after CI passes. The job builds and verifies a signed APK, then publishes it as a GitHub Release asset. The APK version name comes from the tag; its version code is the GitHub Actions run number. This publishes to GitHub Releases; Google Play publishing is not configured.
+
+
+### Make a release
+
+Commit and push your changes to `main`, then make sure its CI run passes. In Git Bash, refresh tags and choose the version bump:
+
+```bash
+git checkout main
+git pull --ff-only
+git fetch --tags origin
+make bump-major
 ```
 
-## How It Works
+For the first release, `make bump-major` creates `v1.0.0`. Later releases can use `make bump-patch` (for fixes), `make bump-minor` (for compatible features), or `make bump-major` (for breaking changes). Each bump runs `make verify` and creates a local annotated tag; it does not push automatically. Review the created tag, then run:
 
-1. `MainActivity` initializes a `GeckoRuntime` (Firefox runtime)
-2. Creates a `GeckoSession` attached to a full-screen `GeckoView`
-3. Copies `ublock_origin-1.77.4.xpi` from `assets/` to the app cache
-4. Installs uBlock Origin via `WebExtensionController.install()`
-5. Loads `https://www.youtube.com` with uBlock Origin active
+```bash
+make publish
+```
 
-## Updating uBlock Origin
-
-To update the ad-blocker extension:
-
-1. Download the latest uBlock Origin Android `.xpi` from [addons.mozilla.org](https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/)
-2. Replace `app/src/main/assets/ublock_origin-1.77.4.xpi` with the new file
-3. Update the filename reference in `MainActivity.java` if needed
-4. Rebuild the app
-
-## License
-
-MIT License
+This pushes the tag at `HEAD` to `origin`, triggering CI and the signed GitHub Release. The helpers require a clean worktree and the `main` branch. The release workflow fails rather than publishing an unsigned APK if signing secrets are missing or invalid.
