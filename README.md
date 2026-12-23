@@ -55,7 +55,7 @@ The GitHub Actions workflow runs the unit-test task, Android lint, and a debug A
 
 ## Signed releases
 
-On a push to `main`, CI compares `appVersionName` in `gradle.properties` with the latest `vMAJOR.MINOR.PATCH` tag. If it is a newer version, the workflow builds and verifies a signed APK, creates the matching tag and GitHub Release, and attaches `PlexStream-MAJOR.MINOR.PATCH.apk` to the release. If the version has not changed, it runs CI without creating a release. The APK's version code is the GitHub Actions run number. A manually pushed version tag is also accepted if it matches `appVersionName`. This publishes to GitHub Releases; Google Play publishing is not configured.
+On a push to `main`, CI compares `appVersionName` in `gradle.properties` with the latest `vMAJOR.MINOR.PATCH` tag. If it is a newer version, the workflow builds and verifies signed APKs for `armeabi-v7a`, `arm64-v8a`, and `x86_64`, creates the matching tag and GitHub Release, and attaches all three architecture-specific APKs. Users download the APK matching their device. If the version has not changed, it runs CI without creating a release. The APKs' version code is the GitHub Actions run number. A manually pushed version tag is also accepted if it matches `appVersionName`. This publishes to GitHub Releases; Google Play publishing is not configured.
 
 
 ### Make a release

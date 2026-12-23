@@ -18,6 +18,15 @@ android {
     namespace 'com.plexstream.youtube'
     compileSdk 37
 
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a', 'x86_64'
+            universalApk false
+        }
+    }
+
     defaultConfig {
         applicationId 'com.plexstream.youtube'
         minSdk 26

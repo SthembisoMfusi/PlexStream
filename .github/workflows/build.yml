@@ -153,12 +153,34 @@ jobs:
             -PappVersionName="$APP_VERSION" \
             -PappVersionCode="$APP_VERSION_CODE"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk \
-            "dist/PlexStream-${APP_VERSION}.apk"
 
           apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -n "$apksigner" || { echo "::error::Android apksigner was not found."; exit 1; }
-          "$apksigner" verify --verbose "dist/PlexStream-${APP_VERSION}.apk"
+
+          apk_count=0
+          for apk in app/build/outputs/apk/release/*.apk; do
+            [[ -f "$apk" ]] || continue
+            filename="$(basename "$apk")"
+            if [[ ! "$filename" =~ ^app-([^-]+(-[^-]+)?)-release(-unsigned)?\.apk$ ]]; then
+              echo "::error::Unexpected release APK name: $filename"
+              exit 1
+            fi
+            abi="${BASH_REMATCH[1]}"
+            case "$abi" in
+              armeabi-v7a|arm64-v8a|x86_64) ;;
+              *) echo "::error::Unexpected APK architecture: $abi"; exit 1 ;;
+            esac
+
+            release_apk="dist/PlexStream-${APP_VERSION}-${abi}.apk"
+            cp "$apk" "$release_apk"
+            "$apksigner" verify --verbose "$release_apk"
+            apk_count=$((apk_count + 1))
+          done
+
+          test "$apk_count" -eq 3 || {
+            echo "::error::Expected 3 architecture-specific APKs, found $apk_count."
+            exit 1
+          }
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
