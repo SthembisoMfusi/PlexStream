@@ -51,7 +51,7 @@ The build requires network access to download Gradle dependencies, Android SDK c
 
 ## Continuous integration
 
-The GitHub Actions workflow runs the unit-test task, Android lint, and a debug APK build for pull requests and pushes to `main` (the project currently has no unit-test sources). Successful builds publish the debug APK as a 14-day Actions artifact.
+The GitHub Actions workflow runs the unit-test task, Android lint, and a debug APK build for pull requests and pushes to `main` (the project currently has no unit-test sources). Successful builds publish the debug APK as a 14-day Actions artifact. To test the actual hosted pipeline on demand before a release, open **Actions → Android CI and Release → Run workflow**, select `main`, and start the run. Manual runs execute CI only; the signed release job runs only for version-tag pushes. You can also run the same Gradle verification locally with `make verify`.
 
 ## Signed releases
 
