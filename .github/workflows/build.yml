@@ -30,6 +30,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install Android SDK platform
         run: sdkmanager --install "platform-tools" "platforms;android-37"
@@ -67,6 +69,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install Android SDK platform
         run: sdkmanager --install "platform-tools" "platforms;android-37"
