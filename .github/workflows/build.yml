@@ -34,7 +34,7 @@ jobs:
           packages: ''
 
       - name: Install Android SDK platform
-        run: sdkmanager --install "platform-tools" "platforms;android-37"
+        run: sdkmanager --install "platform-tools" "platforms;android-37.2"
 
       - name: Run unit tests, lint, and assemble debug APK
         run: bash ./gradlew --no-daemon verify
@@ -73,7 +73,7 @@ jobs:
           packages: ''
 
       - name: Install Android SDK platform
-        run: sdkmanager --install "platform-tools" "platforms;android-37"
+        run: sdkmanager --install "platform-tools" "platforms;android-37.2"
 
       - name: Validate release tag
         run: |
