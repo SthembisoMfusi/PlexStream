@@ -51,28 +51,29 @@ The build requires network access to download Gradle dependencies, Android SDK c
 
 ## Continuous integration
 
-The GitHub Actions workflow runs the unit-test task, Android lint, and a debug APK build for pull requests and pushes to `main` (the project currently has no unit-test sources). Successful builds publish the debug APK as a 14-day Actions artifact. To test the actual hosted pipeline on demand before a release, open **Actions → Android CI and Release → Run workflow**, select `main`, and start the run. Manual runs execute CI only; the signed release job runs only for version-tag pushes. You can also run the same Gradle verification locally with `make verify`.
+The GitHub Actions workflow runs the unit-test task, Android lint, and a debug APK build for pull requests and pushes to `main` (the project currently has no unit-test sources). Successful builds publish the debug APK as a 14-day Actions artifact. To test the actual hosted pipeline on demand before a release, open **Actions → Android CI and Release → Run workflow**, select `main`, and start the run. Manual runs execute CI only. You can also run the same Gradle verification locally with `make verify`.
 
 ## Signed releases
 
-Pushing a tag in `vMAJOR.MINOR.PATCH` format (for example `v1.0.0`) runs the release job after CI passes. The job builds and verifies a signed APK, then publishes it as a GitHub Release asset. The APK version name comes from the tag; its version code is the GitHub Actions run number. This publishes to GitHub Releases; Google Play publishing is not configured.
+On a push to `main`, CI compares `appVersionName` in `gradle.properties` with the latest `vMAJOR.MINOR.PATCH` tag. If it is a newer version, the workflow builds and verifies a signed APK, creates the matching tag and GitHub Release, and attaches `PlexStream-MAJOR.MINOR.PATCH.apk` to the release. If the version has not changed, it runs CI without creating a release. The APK's version code is the GitHub Actions run number. A manually pushed version tag is also accepted if it matches `appVersionName`. This publishes to GitHub Releases; Google Play publishing is not configured.
 
 
 ### Make a release
 
-Commit and push your changes to `main`, then make sure its CI run passes. In Git Bash, refresh tags and choose the version bump:
+In Git Bash, update the version for a release:
 
 ```bash
 git checkout main
 git pull --ff-only
 git fetch --tags origin
-make bump-major
+make bump-patch
 ```
 
-For the first release, `make bump-major` creates `v1.0.0`. Later releases can use `make bump-patch` (for fixes), `make bump-minor` (for compatible features), or `make bump-major` (for breaking changes). Each bump runs `make verify` and creates a local annotated tag; it does not push automatically. Review the created tag, then run:
+Use `make bump-patch` for fixes, `make bump-minor` for compatible features, or `make bump-major` for breaking changes. Each command runs `make verify` and updates `appVersionName` in `gradle.properties`; it does not create or push a tag. Review `git status --short`, stage the intended app/version files (never signing keys or credentials), and commit:
 
 ```bash
-make publish
+git commit -m "Release vX.Y.Z"
+git push origin main
 ```
 
-This pushes the tag at `HEAD` to `origin`, triggering CI and the signed GitHub Release. The helpers require a clean worktree and the `main` branch. The release workflow fails rather than publishing an unsigned APK if signing secrets are missing or invalid.
+The workflow compares the new version with the latest release and automatically creates the signed GitHub Release, including the APK asset. Version bumps must be made from `main`. The release workflow fails rather than publishing an unsigned APK if signing secrets are missing or invalid.
