@@ -1,5 +1,6 @@
 package com.plexstream.youtube;
 
+import android.content.pm.ActivityInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -11,6 +12,9 @@ import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
@@ -32,6 +36,10 @@ public class MainActivity extends AppCompatActivity {
     private GeckoSession session;
     private boolean youtubeLoaded = false;
     private boolean addOnPageOpen = false;
+    private boolean videoFullscreen = false;
+    private boolean actionBarWasVisible = false;
+    private int requestedOrientationBeforeFullscreen =
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,7 +54,34 @@ public class MainActivity extends AppCompatActivity {
         }
 
         session = new GeckoSession();
-        session.setContentDelegate(new GeckoSession.ContentDelegate() {});
+        session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override
+            public void onFullScreen(GeckoSession session, boolean fullScreen) {
+                if (fullScreen && !videoFullscreen) {
+                    requestedOrientationBeforeFullscreen = getRequestedOrientation();
+                    videoFullscreen = true;
+                    if (getSupportActionBar() != null) {
+                        actionBarWasVisible = getSupportActionBar().isShowing();
+                        getSupportActionBar().hide();
+                    }
+                    WindowInsetsControllerCompat insetsController =
+                            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                    insetsController.setSystemBarsBehavior(
+                            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    insetsController.hide(WindowInsetsCompat.Type.systemBars());
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+                } else if (!fullScreen && videoFullscreen) {
+                    videoFullscreen = false;
+                    setRequestedOrientation(requestedOrientationBeforeFullscreen);
+                    WindowInsetsControllerCompat insetsController =
+                            WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                    insetsController.show(WindowInsetsCompat.Type.systemBars());
+                    if (actionBarWasVisible && getSupportActionBar() != null) {
+                        getSupportActionBar().show();
+                    }
+                }
+            }
+        });
 
         session.open(sRuntime);
         geckoView.setSession(session);
